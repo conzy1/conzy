@@ -1,0 +1,4 @@
+# Private: Claude knowledge graph about Conzy. Never commit (repo is public for GitHub Pages).
+.claude/knowledge/
+# Private working files for portfolio pieces (quizzes, results).
+.claude/portfolio/

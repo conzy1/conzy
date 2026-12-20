@@ -1,0 +1,67 @@
+:root {
+  --navy: #1c2a4a;
+  --cranberry: #a3293a;
+  --cobalt: #4a63c4;
+  --gold: #b8943a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 42rem;
+  padding: 3rem 1.25rem 5rem;
+  background: #fff;
+  color: var(--navy);
+  font: 1.2rem/1.65 "EB Garamond", Georgia, serif;
+}
+a { color: inherit; }
+header { margin-bottom: 4rem; }
+.wordmark {
+  font-family: "Unbounded", sans-serif;
+  font-weight: 700;
+  font-size: clamp(2.5rem, 9vw, 4rem);
+  letter-spacing: .02em;
+  line-height: 1;
+  text-decoration: none;
+}
+h1, h2 { font-weight: 500; line-height: 1.2; }
+h1 { font-size: 2.2rem; }
+h2 { font-size: 1.6rem; margin-bottom: .75rem; }
+.posts { list-style: none; padding: 0; margin: 0; }
+.posts li { padding: .6rem 0; border-top: 1px solid rgba(28, 42, 74, .15); }
+.posts a { text-decoration: none; }
+.posts a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; }
+
+/* Marks text Conzy still needs to write. Remove each span once real text is in. */
+.placeholder {
+  background: #fff3b0;
+  color: #6b5200;
+  outline: 2px dashed #d4a800;
+  padding: 0 .25em;
+  font: .85em ui-monospace, Menlo, monospace;
+}
+
+/* Trip pages: one <article class="day"> per day */
+.day { padding: 2rem 0; border-top: 1px solid rgba(28, 42, 74, .15); }
+.day time { display: block; font-size: .95rem; letter-spacing: .04em; color: var(--cranberry); }
+.day h2 { margin: .25rem 0 1rem; }
+
+/* Like button (assets/likes.js) */
+.engage { margin-top: 1.5rem; }
+.like {
+  display: inline-flex; align-items: center; gap: .4rem;
+  border: 1px solid rgba(28, 42, 74, .25); background: #fff; color: var(--navy);
+  border-radius: 999px; padding: .25rem .85rem; font: inherit; font-size: 1rem; cursor: pointer;
+}
+.like:hover { border-color: var(--cranberry); }
+.like .heart { color: rgba(28, 42, 74, .35); transition: color .15s, transform .15s; }
+.like.liked .heart { color: var(--cranberry); transform: scale(1.15); }
+.like.liked { border-color: var(--cranberry); cursor: default; }
+
+/* Photos inside a day, and the trip gallery (written by the editor) */
+.photo { margin: 1.5rem 0; }
+.photo img { display: block; width: 100%; border-radius: 4px; }
+.gallery { padding: 2rem 0; border-top: 1px solid rgba(28, 42, 74, .15); }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.gallery-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; transition: opacity .15s; }
+.gallery-grid a:hover img { opacity: .85; }
