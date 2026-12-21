@@ -35,6 +35,23 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Unbounded:wght@700"
 esc = html.escape
 
 
+# ---------- photos ----------------------------------------------------------------------
+
+def strip_metadata(data):
+    """Drop every APPn segment except JFIF (APP0), plus comments. Pixels untouched.
+    The browser already re-encodes photos; this removes the small blocks some browsers add."""
+    out, i = bytearray(data[:2]), 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker = data[i + 1]
+        size = int.from_bytes(data[i + 2:i + 4], "big")
+        if marker == 0xDA:
+            return bytes(out + data[i:])
+        if not (0xE1 <= marker <= 0xEF or marker == 0xFE):
+            out += data[i:i + 2 + size]
+        i += 2 + size
+    return bytes(out + data[i:])
+
+
 # ---------- rendering -------------------------------------------------------------------
 
 def paragraphs(text):
@@ -58,12 +75,24 @@ def render_trip(trip):
     slug, title = trip["slug"], trip.get("title", "")
     out = []
     for day in sorted(trip.get("days", []), key=day_sort_key, reverse=True):
-        blocks = []
+        blocks, run = [], []
+
+        def flush():
+            # One photo stays full width; two or more in a row become a gallery grid.
+            if len(run) == 1:
+                blocks.append(f'      <figure class="photo"><a href="{esc(run[0])}"><img src="{esc(run[0])}" alt="" loading="lazy"></a></figure>')
+            elif run:
+                items = "\n".join(f'        <a href="{esc(src)}"><img src="{esc(src)}" alt="" loading="lazy"></a>' for src in run)
+                blocks.append(f'      <div class="day-gallery">\n{items}\n      </div>')
+            run.clear()
+
         for b in day.get("blocks", []):
-            if b.get("type") == "text" and (b.get("text") or "").strip():
+            if b.get("type") == "photo" and PHOTO.match(b.get("src", "")):
+                run.append(b["src"])
+            elif b.get("type") == "text" and (b.get("text") or "").strip():
+                flush()
                 blocks.append(paragraphs(b["text"]))
-            elif b.get("type") == "photo" and PHOTO.match(b.get("src", "")):
-                blocks.append(f'      <figure class="photo"><img src="{esc(b["src"])}" alt="" loading="lazy"></figure>')
+        flush()
         d = day.get("date", "")
         out.append(
             f'    <article class="day" id="{day["id"]}">\n'
@@ -234,7 +263,7 @@ class Handler(SimpleHTTPRequestHandler):
                 folder = POSTS / m.group(1)
                 folder.mkdir(exist_ok=True)
                 name = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.jpg"
-                (folder / name).write_bytes(data)
+                (folder / name).write_bytes(strip_metadata(data))
                 return self.send_json({"src": f"{m.group(1)}/{name}"})
             return self.send_json({"error": "not found"}, 404)
         except (ValueError, KeyError) as e:

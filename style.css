@@ -65,3 +65,8 @@ img { max-width: 100%; height: auto; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
 .gallery-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; transition: opacity .15s; }
 .gallery-grid a:hover img { opacity: .85; }
+
+/* Two or more photos in a row inside a day */
+.day-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .5rem; margin: 1.5rem 0; }
+.day-gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; transition: opacity .15s; }
+.day-gallery a:hover img { opacity: .85; }
