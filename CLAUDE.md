@@ -87,15 +87,19 @@ When I notice the graph getting messy, or at least every ~10 log entries:
 
 ## Privacy
 
-The knowledge graph holds personal information about Conzy, and this repo is public (GitHub
-Pages). So `.claude/knowledge/` is **gitignored** and lives only on Conzy's machine. Never
+The knowledge graph holds personal information about Conzy, and this repo could be made
+public again. So `.claude/knowledge/` is **gitignored** and lives only on Conzy's machine. Never
 un-ignore it, force-add it, or let the site build publish it. Keep this file (`CLAUDE.md`)
 free of personal details too, since it is committed.
 
 ## Project
 
-Personal website: an outward-facing blog read by Conzy's friends and family
-(`project/audience`, `project/blog-format`), hosted on GitHub Pages (`project/hosting`).
+**The custom website is the active project again** (decided 2026-12-21). The private
+Substack and the `conzy-substack` skill are **paused**: keep them, but don't use them unless
+Conzy asks.
+
+Personal website: a blog read by Conzy's friends and family (`project/audience`,
+`project/blog-format`, `project/hosting`).
 
 **Stack: hand-written HTML and CSS, with no build step, framework or dependencies.**
 (`project/stack`) Don't add tooling I could replace by doing the work myself
