@@ -119,9 +119,9 @@ def render_trip(trip):
         blocks = []
         for b in day.get("blocks", []):
             if b.get("type") == "text" and ((b.get("text") or "").strip() or (b.get("title") or "").strip()):
-                title = (b.get("title") or "").strip()
-                if title:
-                    blocks.append(f'      <h2 class="entry-title">{esc(title)}</h2>')
+                entry_title = (b.get("title") or "").strip()
+                if entry_title:
+                    blocks.append(f'      <h2 class="entry-title">{esc(entry_title)}</h2>')
                 if (b.get("text") or "").strip():
                     blocks.append(paragraphs(b["text"]))
             elif b.get("type") == "media":
