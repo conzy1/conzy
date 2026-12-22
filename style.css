@@ -65,8 +65,9 @@ img { max-width: 100%; height: auto; }
   scroll-snap-type: x mandatory; scroll-padding: 0 1.25rem;
   scrollbar-width: thin; -webkit-overflow-scrolling: touch;
 }
-.media-item { flex: 0 0 auto; scroll-snap-align: start; height: min(65vh, 460px); }
-.media-item img, .media-item video { display: block; height: 100%; width: auto; max-width: 85vw; object-fit: cover; border-radius: 4px; background: #000; }
+.media-item { flex: 0 0 auto; scroll-snap-align: start; margin: 0; display: flex; flex-direction: column; width: min-content; }
+.media-item img, .media-item video { display: block; height: min(65vh, 460px); width: auto; max-width: 85vw; object-fit: cover; border-radius: 4px; background: #000; }
+.media-item figcaption { margin-top: .4rem; font-size: .95rem; line-height: 1.4; color: rgba(28, 42, 74, .75); }
 .media-track:has(> :only-child) { justify-content: center; }
 
 /* Trip gallery at the bottom of a trip page */

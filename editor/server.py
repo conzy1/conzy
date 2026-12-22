@@ -97,11 +97,14 @@ def long_date(iso):
 
 def media_item(it):
     src = it.get("src", "")
+    cap = (it.get("caption") or "").strip()
+    figcap = f"<figcaption>{esc(cap)}</figcaption>" if cap else ""
     if it.get("type") == "photo" and PHOTO.match(src):
-        return f'          <a class="media-item" href="{esc(src)}"><img src="{esc(src)}" alt="" loading="lazy"></a>'
+        return (f'          <figure class="media-item"><a href="{esc(src)}"><img src="{esc(src)}" alt="{esc(cap)}" '
+                f'loading="lazy"></a>{figcap}</figure>')
     if it.get("type") == "video" and VIDEO.match(src):
-        return (f'          <div class="media-item"><video src="{esc(src)}#t=0.1" controls playsinline '
-                f'preload="metadata"></video></div>')
+        return (f'          <figure class="media-item"><video src="{esc(src)}#t=0.1" controls playsinline '
+                f'preload="metadata"></video>{figcap}</figure>')
     return ""
 
 

@@ -35,7 +35,9 @@
   .block textarea { width:100%; min-height:120px; resize:vertical; border:0; background:transparent; font:1.1rem/1.6 'EB Garamond',serif; color:var(--navy); outline:none; }
   .block.media { padding-top:1.4rem; }
   .strip { display:flex; gap:.5rem; overflow-x:auto; padding:.25rem 0; }
-  .thumb { position:relative; flex:0 0 auto; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .thumb { position:relative; flex:0 0 auto; display:flex; flex-direction:column; width:min-content; min-width:140px; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .thumb input.caption { width:100%; border:0; border-top:1px solid var(--line); padding:.35rem .5rem; font:.85rem 'EB Garamond',serif; color:var(--navy); outline:none; }
+  .thumb input.caption:focus { background:#f5f7ff; }
   .thumb img, .thumb video { display:block; height:140px; width:auto; max-width:none; margin:0; border-radius:0; }
   .thumb .badge { position:absolute; top:.3rem; left:.3rem; background:rgba(0,0,0,.6); color:#fff; font-size:.7rem; padding:.1rem .4rem; border-radius:4px; }
   .thumb .tools { justify-content:space-between; padding:.2rem; margin:0; }
@@ -222,6 +224,8 @@ function renderMedia(b) {
   b.items.forEach((it, k) => strip.append(el("div", { class: "thumb" },
     mediaThumb(it),
     it.type === "video" ? el("span", { class: "badge" }, "▶ video") : "",
+    (() => { const c = el("input", { class: "caption", placeholder: "Caption (optional)", "aria-label": "Caption",
+      oninput: e => { it.caption = e.target.value; markDirty(); } }); c.value = it.caption || ""; return c; })(),
     el("div", { class: "tools" },
       el("button", { class: "small", title: "Move left", onclick: () => { move(b.items, k, -1); markDirty(); render(); } }, "←"),
       el("button", { class: "small danger", title: "Remove", onclick: () => { b.items.splice(k, 1); markDirty(); render(); } }, "✕"),

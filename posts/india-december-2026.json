@@ -33,11 +33,13 @@
           "items": [
             {
               "type": "photo",
-              "src": "india-december-2026/20261222-075641-33ce3c.jpg"
+              "src": "india-december-2026/20261222-075641-cb51d7.jpg",
+              "caption": "DJ sleeps on his beanbag outside my room"
             },
             {
               "type": "photo",
-              "src": "india-december-2026/20261222-075641-cb51d7.jpg"
+              "src": "india-december-2026/20261222-075641-33ce3c.jpg",
+              "caption": "DJ doesn't know he's being packed up to be boarded."
             },
             {
               "type": "video",
@@ -45,7 +47,8 @@
             },
             {
               "type": "video",
-              "src": "india-december-2026/20261222-083111-d9cd7e.mp4"
+              "src": "india-december-2026/20261222-083111-d9cd7e.mp4",
+              "caption": "Amish? Christmas carrollers in RDU Monday morning"
             }
           ]
         }
