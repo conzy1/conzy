@@ -4,3 +4,5 @@
 .claude/portfolio/
 # Private: Claude skills for Conzy's workflows.
 .claude/skills/
+# Photos/videos the editor removed from a trip (kept, never deleted).
+.trash/

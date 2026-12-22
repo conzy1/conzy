@@ -31,6 +31,13 @@
   .dayhead input[type=date] { font:inherit; padding:.3rem .5rem; border:1px solid var(--line); border-radius:6px; }
   .block { border:1px solid var(--line); border-radius:8px; padding:.6rem; background:#fcfcfd; position:relative; }
   .block textarea { width:100%; min-height:120px; resize:vertical; border:0; background:transparent; font:1.1rem/1.6 'EB Garamond',serif; color:var(--navy); outline:none; }
+  .block.media { padding-top:1.4rem; }
+  .strip { display:flex; gap:.5rem; overflow-x:auto; padding:.25rem 0; }
+  .thumb { position:relative; flex:0 0 auto; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .thumb img, .thumb video { display:block; height:140px; width:auto; max-width:none; margin:0; border-radius:0; }
+  .thumb .badge { position:absolute; top:.3rem; left:.3rem; background:rgba(0,0,0,.6); color:#fff; font-size:.7rem; padding:.1rem .4rem; border-radius:4px; }
+  .thumb .tools { justify-content:space-between; padding:.2rem; margin:0; }
+  .adders { display:flex; gap:.4rem; margin-top:.5rem; }
   .block img { display:block; max-width:100%; max-height:420px; margin:0 auto; border-radius:4px; }
   .block .tools { display:flex; gap:.3rem; justify-content:flex-end; margin-top:.4rem; }
   .block .kind { position:absolute; top:.4rem; left:.6rem; font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
@@ -65,6 +72,7 @@
   <div class="wrap" id="app"><p class="empty">Loading…</p></div>
   <div class="busy" id="busy">Working…</div>
   <input type="file" id="picker" accept="image/*" multiple hidden>
+  <input type="file" id="mpicker" accept="image/*,video/*,.jpg,.jpeg,.png,.heic,.HEIC,.mov,.MOV,.mp4,.MP4,.m4v" multiple hidden>
 
   <dialog id="newDlg">
     <form method="dialog" id="newForm">
@@ -118,6 +126,32 @@ async function upload(files) {
   busy(false);
   return srcs;
 }
+async function uploadVideo(file) {
+  busy(true, "Shrinking video… this can take a minute");
+  try {
+    const r = await fetch(`/api/upload-video/${trip.slug}`, { method: "POST", body: file });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Video upload failed");
+    return j.src;
+  } catch (e) { alert(e.message); return null; }
+  finally { busy(false); }
+}
+const isVideo = f => f.type.startsWith("video/") || /\.(mov|mp4|m4v)$/i.test(f.name);
+function pickMedia() {
+  return new Promise(res => {
+    const p = $("#mpicker"); p.value = "";
+    p.onchange = () => res([...p.files]);
+    p.click();
+  });
+}
+async function uploadMedia(files) {
+  const items = [];
+  for (const f of files) {
+    if (isVideo(f)) { const src = await uploadVideo(f); if (src) items.push({ type: "video", src }); }
+    else { const [src] = await upload([f]); if (src) items.push({ type: "photo", src }); }
+  }
+  return items;
+}
 function pickPhotos() {
   return new Promise(res => {
     const p = $("#picker"); p.value = "";
@@ -134,7 +168,7 @@ function status() {
   s.classList.toggle("dirty", dirty);
   $("#save").disabled = !dirty;
 }
-function busy(on) { $("#busy").style.display = on ? "block" : "none"; }
+function busy(on, msg) { const b = $("#busy"); b.textContent = msg || "Working…"; b.style.display = on ? "block" : "none"; }
 const nextDayId = () => "day-" + (Math.max(0, ...trip.days.map(d => +d.id.split("-")[1])) + 1);
 const sortedDays = () => [...trip.days].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (+b.id.split("-")[1]) - (+a.id.split("-")[1]));
 const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
@@ -166,12 +200,33 @@ function render() {
 function insertBar(day, at) {
   return el("div", { class: "insert" },
     el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "text", text: "" }); markDirty(); render(); } }, "+ Text"),
+    el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "media", items: [] }); markDirty(); render(); } }, "+ Media break"));
+}
+
+function mediaThumb(it) {
+  return it.type === "video"
+    ? el("video", { src: `/posts/${it.src}#t=0.1`, preload: "metadata", muted: true, playsinline: true })
+    : el("img", { src: `/posts/${it.src}`, alt: "" });
+}
+
+function renderMedia(b) {
+  const strip = el("div", { class: "strip" });
+  b.items.forEach((it, k) => strip.append(el("div", { class: "thumb" },
+    mediaThumb(it),
+    it.type === "video" ? el("span", { class: "badge" }, "▶ video") : "",
+    el("div", { class: "tools" },
+      el("button", { class: "small", title: "Move left", onclick: () => { move(b.items, k, -1); markDirty(); render(); } }, "←"),
+      el("button", { class: "small danger", title: "Remove", onclick: () => { b.items.splice(k, 1); markDirty(); render(); } }, "✕"),
+      el("button", { class: "small", title: "Move right", onclick: () => { move(b.items, k, 1); markDirty(); render(); } }, "→")))));
+  if (!b.items.length) strip.append(el("p", { class: "empty" }, "Empty. Add photos and/or videos (pick several at once)."));
+  const adders = el("div", { class: "adders" },
     el("button", { onclick: async () => {
-      const files = await pickPhotos(); if (!files.length) return;
-      const srcs = await upload(files); if (!srcs.length) return;
-      day.blocks.splice(at, 0, ...srcs.map(src => ({ type: "photo", src })));
-      markDirty(); render();
-    } }, "+ Photos"));
+      const files = await pickMedia(); if (!files.length) return;
+      const items = await uploadMedia(files);
+      if (!items.length) return;
+      b.items.push(...items); markDirty(); render();
+    } }, "+ Photos & videos"));
+  return [strip, adders];
 }
 
 function renderDay(day) {
@@ -191,15 +246,16 @@ function renderDay(day) {
       el("button", { class: "small", title: "Move up", onclick: () => { move(day.blocks, i, -1); markDirty(); render(); } }, "↑"),
       el("button", { class: "small", title: "Move down", onclick: () => { move(day.blocks, i, 1); markDirty(); render(); } }, "↓"),
       el("button", { class: "small danger", title: "Remove", onclick: () => {
-        if (b.type === "text" && b.text.trim() && !confirm("Remove this text?")) return;
+        const filled = b.type === "text" ? b.text.trim() : b.items.length;
+        if (filled && !confirm(b.type === "text" ? "Remove this text?" : "Remove this whole media break?")) return;
         day.blocks.splice(i, 1); markDirty(); render();
       } }, "✕"));
     if (b.type === "text") {
       const ta = el("textarea", { placeholder: "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); } });
       ta.value = b.text;
       card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, "Text"), ta, tools));
-    } else {
-      card.append(el("div", { class: "block photo" }, el("img", { src: `/posts/${b.src}`, alt: "" }), tools));
+    } else if (b.type === "media") {
+      card.append(el("div", { class: "block media" }, el("span", { class: "kind" }, "Media break · swipeable gallery"), ...renderMedia(b), tools));
     }
     card.append(insertBar(day, i + 1));
   });
@@ -226,7 +282,7 @@ function renderGallery() {
       } }, "+ Upload photos"),
       el("button", { onclick: () => {
         const have = new Set(g.photos.map(p => p.src));
-        const fromDays = sortedDays().reverse().flatMap(d => d.blocks.filter(b => b.type === "photo").map(b => b.src)).filter(s => !have.has(s));
+        const fromDays = sortedDays().reverse().flatMap(d => d.blocks.filter(b => b.type === "media").flatMap(b => b.items.filter(it => it.type === "photo").map(it => it.src))).filter(s => !have.has(s));
         if (!fromDays.length) return alert("No new photos in the days to add.");
         g.photos.push(...fromDays.map(src => ({ src }))); markDirty(); render();
       } }, "+ Add all photos from the days")),
@@ -249,8 +305,9 @@ async function loadTrips(select) {
   const trips = await (await fetch("/api/trips")).json();
   const sel = $("#tripSel"); sel.innerHTML = "";
   trips.forEach(t => sel.append(el("option", { value: t.slug }, t.title || t.slug)));
-  const slug = select || localStorage.getItem("editor-trip") || trips[0]?.slug;
-  if (slug && trips.some(t => t.slug === slug)) { sel.value = slug; await openTrip(slug); }
+  const has = x => x && trips.some(t => t.slug === x);
+  const slug = [select, localStorage.getItem("editor-trip"), trips[0]?.slug].find(has);
+  if (slug) { sel.value = slug; await openTrip(slug); }
   else { trip = null; render(); }
 }
 async function openTrip(slug) {

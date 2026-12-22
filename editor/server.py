@@ -14,7 +14,9 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
+import tempfile
 import time
 from datetime import date
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -28,7 +30,10 @@ PORT = int(os.environ.get("PORT", "8123"))
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 DAY_ID = re.compile(r"^day-[0-9]+$")
 PHOTO = re.compile(r"^[a-z0-9-]+/[0-9a-z-]+\.jpg$")
+VIDEO = re.compile(r"^[a-z0-9-]+/[0-9a-z-]+\.mp4$")
 MAX_UPLOAD = 25 * 1024 * 1024
+MAX_VIDEO_IN = 1024 * 1024 * 1024      # what the editor accepts from the phone
+MAX_VIDEO_OUT = 90 * 1024 * 1024       # GitHub refuses files over 100 MB
 FONTS = ("https://fonts.googleapis.com/css2?family=Unbounded:wght@700"
          "&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap")
 
@@ -52,6 +57,14 @@ def strip_metadata(data):
     return bytes(out + data[i:])
 
 
+def convert_video(src_path, dst_path):
+    """Shrink to 720p H.264 MP4 with macOS's built-in avconvert.
+    avconvert's default metadata filter removes privacy-sensitive data such as location."""
+    subprocess.run(["avconvert", "--preset", "Preset1280x720", "--source", str(src_path),
+                    "--output", str(dst_path), "--replace"],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=900)
+
+
 # ---------- rendering -------------------------------------------------------------------
 
 def paragraphs(text):
@@ -67,6 +80,16 @@ def long_date(iso):
     return f"{d.strftime('%A')}, {d.strftime('%B')} {d.day}, {d.year}"
 
 
+def media_item(it):
+    src = it.get("src", "")
+    if it.get("type") == "photo" and PHOTO.match(src):
+        return f'          <a class="media-item" href="{esc(src)}"><img src="{esc(src)}" alt="" loading="lazy"></a>'
+    if it.get("type") == "video" and VIDEO.match(src):
+        return (f'          <div class="media-item"><video src="{esc(src)}#t=0.1" controls playsinline '
+                f'preload="metadata"></video></div>')
+    return ""
+
+
 def day_sort_key(day):
     return (day.get("date") or "", int(day["id"].split("-")[1]))
 
@@ -75,24 +98,16 @@ def render_trip(trip):
     slug, title = trip["slug"], trip.get("title", "")
     out = []
     for day in sorted(trip.get("days", []), key=day_sort_key, reverse=True):
-        blocks, run = [], []
-
-        def flush():
-            # One photo stays full width; two or more in a row become a gallery grid.
-            if len(run) == 1:
-                blocks.append(f'      <figure class="photo"><a href="{esc(run[0])}"><img src="{esc(run[0])}" alt="" loading="lazy"></a></figure>')
-            elif run:
-                items = "\n".join(f'        <a href="{esc(src)}"><img src="{esc(src)}" alt="" loading="lazy"></a>' for src in run)
-                blocks.append(f'      <div class="day-gallery">\n{items}\n      </div>')
-            run.clear()
-
+        blocks = []
         for b in day.get("blocks", []):
-            if b.get("type") == "photo" and PHOTO.match(b.get("src", "")):
-                run.append(b["src"])
-            elif b.get("type") == "text" and (b.get("text") or "").strip():
-                flush()
+            if b.get("type") == "text" and (b.get("text") or "").strip():
                 blocks.append(paragraphs(b["text"]))
-        flush()
+            elif b.get("type") == "media":
+                html_items = [media_item(it) for it in b.get("items", [])]
+                html_items = [h for h in html_items if h]
+                if html_items:
+                    blocks.append('      <div class="media">\n        <div class="media-track">\n'
+                                  + "\n".join(html_items) + "\n        </div>\n      </div>")
         d = day.get("date", "")
         out.append(
             f'    <article class="day" id="{day["id"]}">\n'
@@ -169,11 +184,14 @@ def clean_unused_photos(trip):
     folder = POSTS / trip["slug"]
     if not folder.is_dir():
         return
-    used = {b["src"] for d in trip.get("days", []) for b in d.get("blocks", []) if b.get("type") == "photo"}
+    used = {it["src"] for d in trip.get("days", []) for b in d.get("blocks", [])
+            if b.get("type") == "media" for it in b.get("items", [])}
     used |= {p["src"] for p in (trip.get("gallery") or {}).get("photos", [])}
-    for f in folder.glob("*.jpg"):
+    trash = ROOT / ".trash" / trip["slug"]          # never delete: move aside (gitignored)
+    for f in [*folder.glob("*.jpg"), *folder.glob("*.mp4")]:
         if f"{trip['slug']}/{f.name}" not in used:
-            f.unlink()
+            trash.mkdir(parents=True, exist_ok=True)
+            f.rename(trash / f.name)
 
 
 def validate(trip, slug):
@@ -187,8 +205,11 @@ def validate(trip, slug):
             raise ValueError("bad or duplicate day id")
         seen.add(d["id"])
         for b in d.get("blocks", []):
-            if b.get("type") not in ("text", "photo"):
+            if b.get("type") not in ("text", "media"):
                 raise ValueError("block type")
+            for it in b.get("items", []) if b["type"] == "media" else []:
+                if it.get("type") not in ("photo", "video"):
+                    raise ValueError("media item type")
 
 
 # ---------- server ----------------------------------------------------------------------
@@ -265,9 +286,46 @@ class Handler(SimpleHTTPRequestHandler):
                 name = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.jpg"
                 (folder / name).write_bytes(strip_metadata(data))
                 return self.send_json({"src": f"{m.group(1)}/{name}"})
+            m = re.match(r"^/api/upload-video/([a-z0-9-]+)$", path)
+            if m and SLUG.match(m.group(1)) and (POSTS / f"{m.group(1)}.json").exists():
+                return self.upload_video(m.group(1))
             return self.send_json({"error": "not found"}, 404)
         except (ValueError, KeyError) as e:
             return self.send_json({"error": str(e)}, 400)
+
+
+    def upload_video(self, slug):
+        n = int(self.headers.get("Content-Length", "0"))
+        if n > MAX_VIDEO_IN:
+            return self.send_json({"error": "That video is too big. Try a shorter clip."}, 400)
+        folder = POSTS / slug
+        folder.mkdir(exist_ok=True)
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "upload.mov"
+            with raw.open("wb") as f:                     # stream to disk, don't hold it in memory
+                left = n
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            out = Path(tmp) / name
+            try:
+                convert_video(raw, out)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                return self.send_json({"error": "Couldn't convert that video. Is it a normal phone video?"}, 400)
+            size = out.stat().st_size if out.exists() else 0
+            if size == 0:
+                return self.send_json({"error": "The converted video came out empty. Nothing was saved."}, 400)
+            if size > MAX_VIDEO_OUT:
+                return self.send_json({"error": f"Even shrunk, that video is {size // (1024 * 1024)} MB, over the 90 MB limit. Try a shorter clip."}, 400)
+            data = out.read_bytes()
+            if b"ISO6709" in data or b"com.apple.quicktime.location" in data:
+                return self.send_json({"error": "That video still had location data after converting, so it wasn't saved."}, 400)
+            (folder / name).write_bytes(data)
+        return self.send_json({"src": f"{slug}/{name}", "mb": round(size / 1048576, 1)})
 
 
 if __name__ == "__main__":

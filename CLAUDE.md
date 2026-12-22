@@ -33,6 +33,11 @@ list short; detail stays in the linked node.
 - **Keep it simple. No "AI slop".** Build the smallest real thing asked for, on the actual
   site, and let Conzy react. Don't pile on options, combinations, quizzes or extra pages.
   (`lessons/no-ai-slop-keep-it-simple`)
+- **Verify the real result before pushing.** After changing any of Conzy's files, check that
+  they're intact (size, renders, live bytes), not just the one property I changed. Never
+  read and write the same file in one expression. (`lessons/verify-before-push`)
+- **Open every page in Chrome:** `open -a "Google Chrome" <url>`, never a bare `open`
+  (that launches Safari). (`preferences/open-in-chrome`)
 
 ## Self-improvement loop
 
@@ -122,14 +127,16 @@ Garamond (Google Fonts). Palette variables live in `style.css`. Details are in
 `project/style-guide`.
 
 **Editing content:** Conzy uses the editor. Start it with `python3 editor/server.py` and open
-http://127.0.0.1:8123/editor/. It only listens on this Mac. In the editor you can add a day,
-add text and photo blocks in any order, add a trip gallery, create a new trip, and save. Saving
+http://127.0.0.1:8123/editor/ in Chrome. It only listens on this Mac. In the editor, each day is a list of **text** and **media breaks**.
+A media break is a swipeable gallery of photos and/or short videos. There's also an optional trip gallery. You can create a new trip, and save. Saving
 writes the `.json`, regenerates the trip `.html`, refreshes the travels list in `index.html`
 (between the `trips:start/end` markers), and deletes unused photos. If I change content
 myself, I edit the `.json` and re-render with `server.render_trip`, never the `.html`.
 
-**Photos** are resized to 2000px and re-encoded as JPEG in the browser, which strips GPS and
-all other metadata. HEIC only works when the editor is opened in Safari.
+**Photos** are resized to 2000px and re-encoded as JPEG in the browser, and the server strips
+any leftover metadata. HEIC only works when the editor is opened in Safari. **Videos** (short
+clips) are converted by macOS `avconvert` to 720p MP4 (90 MB cap, GitHub's hard limit is
+100 MB). The server refuses any output that still has location tags.
 
 **Day ids** (`day-N`) are what likes attach to. Never reuse or renumber them. No day titles.
 
