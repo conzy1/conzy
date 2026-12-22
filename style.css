@@ -14,7 +14,13 @@ body {
   font: 1.2rem/1.65 "EB Garamond", Georgia, serif;
 }
 a { color: inherit; }
-header { margin-bottom: 4rem; }
+header { margin-bottom: 3.5rem; }
+
+/* Tabs under the wordmark. The selected tab gets a short underline. */
+.tabs { display: flex; gap: 1.75rem; margin-top: 1.25rem; }
+.tabs a { text-decoration: none; font-size: 1.15rem; letter-spacing: .04em; padding-bottom: .2rem; border-bottom: 2px solid transparent; opacity: .6; }
+.tabs a:hover { opacity: 1; }
+.tabs a.selected { opacity: 1; border-bottom-color: var(--cranberry); }
 .wordmark {
   font-family: "Unbounded", sans-serif;
   font-weight: 700;

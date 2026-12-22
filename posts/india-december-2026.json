@@ -20,11 +20,6 @@
       "blocks": [
         {
           "type": "text",
-          "text": "I am writing this from the Frankfurt Airport lounge. We flew Lufthansa, a german airline, here and I remember, we used to fly Lufthansa all the time to go to India. I also remember really disliking airplane food. But all my recent airport meals have been good, so I was a little confused. Did I grow up and get less picky? No, German food is weird, I did not grow up. Mushrooms in everything, heavy usage of baked spinach?, and all the flavor is in the vegetables? and the bread tastes healthy (negative).\nWill land in Chennai, be collected by my Uncle Franky (mom's younger brother) and Grandparents, and take a nap before extended family gathering #1 (of three over three days). ",
-          "title": "Frankfurt Airport: 8 am "
-        },
-        {
-          "type": "text",
           "text": "After 12 hours (3 awake) at home with DJ, the Rozarios, with much drama, packed 5 checkin suitcases and 2 rollers into two uberXLs to RDU. \nNow we are currently waiting at the terminal for the first flight to Frankfurt. We'll have a 4 hour layover then go directly to Chennai, India. So sorry to everyone for the Fake News that there were two layovers in the Middle East. ",
           "title": "RDU: 3pm"
         },
@@ -49,6 +44,30 @@
               "type": "video",
               "src": "india-december-2026/20261222-083111-d9cd7e.mp4",
               "caption": "Amish? Christmas carolers in RDU Monday morning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "day-3",
+      "date": "2026-12-22",
+      "blocks": [
+        {
+          "type": "text",
+          "title": "Frankfurt Airport: 8 am ",
+          "text": "I am writing this from the Frankfurt Airport lounge. We flew Lufthansa, a german airline, here and I remember, we used to fly Lufthansa all the time to go to India. I also remember really disliking airplane food. But all my recent airport meals have been good, so I was a little confused. Did I grow up and get less picky? No, German food is weird, I did not grow up. Mushrooms in everything, heavy usage of baked spinach?, and all the flavor is in the vegetables? and the bread tastes healthy (negative).\nWill land in Chennai, be collected by my Uncle Franky (mom's younger brother) and Grandparents, and take a nap before extended family gathering #1 (of three over three days). "
+        },
+        {
+          "type": "media",
+          "items": [
+            {
+              "type": "photo",
+              "src": "india-december-2026/20261222-085557-0f2e0b.jpg"
+            },
+            {
+              "type": "photo",
+              "src": "india-december-2026/20261222-085600-df91a6.jpg"
             }
           ]
         }
