@@ -136,7 +136,9 @@ myself, I edit the `.json` and re-render with `server.render_trip`, never the `.
 **Photos** are resized to 2000px and re-encoded as JPEG in the browser, and the server strips
 any leftover metadata. HEIC only works when the editor is opened in Safari. **Videos** (short
 clips) are converted by macOS `avconvert` to 720p MP4 (90 MB cap, GitHub's hard limit is
-100 MB). The server refuses any output that still has location tags.
+100 MB). The server refuses any output that still has location tags. If `avconvert` can't read a file (old camera formats
+like MPEG-1 `.MPG` or `.AVI`), it falls back to `~/.local/bin/ffmpeg`. For converting videos
+outside the editor, use the `convert-camera-video` skill. Everything runs locally.
 
 **Day ids** (`day-N`) are what likes attach to. Never reuse or renumber them. No day titles.
 

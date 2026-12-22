@@ -30,6 +30,8 @@
   .dayhead strong { font-size:1rem; }
   .dayhead input[type=date] { font:inherit; padding:.3rem .5rem; border:1px solid var(--line); border-radius:6px; }
   .block { border:1px solid var(--line); border-radius:8px; padding:.6rem; background:#fcfcfd; position:relative; }
+  .block input.entry-title { width:100%; border:0; border-bottom:1px solid var(--line); background:transparent; font:500 1.35rem 'EB Garamond',serif; color:var(--navy); padding:.2rem 0 .3rem; margin-bottom:.4rem; outline:none; }
+  .block input.entry-title:focus { border-bottom-color:var(--cobalt); }
   .block textarea { width:100%; min-height:120px; resize:vertical; border:0; background:transparent; font:1.1rem/1.6 'EB Garamond',serif; color:var(--navy); outline:none; }
   .block.media { padding-top:1.4rem; }
   .strip { display:flex; gap:.5rem; overflow-x:auto; padding:.25rem 0; }
@@ -72,7 +74,7 @@
   <div class="wrap" id="app"><p class="empty">Loading…</p></div>
   <div class="busy" id="busy">Working…</div>
   <input type="file" id="picker" accept="image/*" multiple hidden>
-  <input type="file" id="mpicker" accept="image/*,video/*,.jpg,.jpeg,.png,.heic,.HEIC,.mov,.MOV,.mp4,.MP4,.m4v" multiple hidden>
+  <input type="file" id="mpicker" accept="image/*,video/*,.jpg,.jpeg,.png,.heic,.HEIC,.mov,.MOV,.mp4,.MP4,.m4v,.mpg,.MPG,.mpeg,.avi,.AVI,.mts,.MTS,.m2ts,.3gp,.wmv,.mkv" multiple hidden>
 
   <dialog id="newDlg">
     <form method="dialog" id="newForm">
@@ -129,14 +131,14 @@ async function upload(files) {
 async function uploadVideo(file) {
   busy(true, "Shrinking video… this can take a minute");
   try {
-    const r = await fetch(`/api/upload-video/${trip.slug}`, { method: "POST", body: file });
+    const r = await fetch(`/api/upload-video/${trip.slug}`, { method: "POST", body: file, headers: { "X-Filename": file.name.replace(/[^A-Za-z0-9._-]/g, "_") } });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Video upload failed");
     return j.src;
   } catch (e) { alert(e.message); return null; }
   finally { busy(false); }
 }
-const isVideo = f => f.type.startsWith("video/") || /\.(mov|mp4|m4v)$/i.test(f.name);
+const isVideo = f => f.type.startsWith("video/") || /\.(mov|mp4|m4v|mpg|mpeg|avi|mts|m2ts|3gp|wmv|mkv)$/i.test(f.name);
 function pickMedia() {
   return new Promise(res => {
     const p = $("#mpicker"); p.value = "";
@@ -188,7 +190,7 @@ function render() {
 
   app.append(el("div", { style: "display:flex;justify-content:center;margin:0 0 1.25rem" },
     el("button", { class: "primary", onclick: () => {
-      trip.days.push({ id: nextDayId(), date: new Date().toISOString().slice(0, 10), blocks: [{ type: "text", text: "" }] });
+      trip.days.push({ id: nextDayId(), date: new Date().toISOString().slice(0, 10), blocks: [{ type: "text", title: "", text: "" }] });
       markDirty(); render();
     } }, "+ Add a day")));
 
@@ -199,8 +201,14 @@ function render() {
 
 function insertBar(day, at) {
   return el("div", { class: "insert" },
-    el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "text", text: "" }); markDirty(); render(); } }, "+ Text"),
+    el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "text", title: "", text: "" }); markDirty(); render(); focusTitle(day, at); } }, "+ Text"),
     el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "media", items: [] }); markDirty(); render(); } }, "+ Media break"));
+}
+
+function focusTitle(day, at) {
+  const card = [...document.querySelectorAll(".card")].find(c => c.dataset.day === day.id);
+  const input = card && card.querySelectorAll(".block")[at]?.querySelector("input.entry-title");
+  if (input) input.focus();
 }
 
 function mediaThumb(it) {
@@ -230,7 +238,7 @@ function renderMedia(b) {
 }
 
 function renderDay(day) {
-  const card = el("div", { class: "card" });
+  const card = el("div", { class: "card", "data-day": day.id });
   card.append(el("div", { class: "dayhead" },
     el("strong", {}, longDate(day.date)),
     el("input", { type: "date", value: day.date || "", "aria-label": "Date", onchange: e => { day.date = e.target.value; markDirty(); render(); } }),
@@ -251,9 +259,12 @@ function renderDay(day) {
         day.blocks.splice(i, 1); markDirty(); render();
       } }, "✕"));
     if (b.type === "text") {
+      const ti = el("input", { class: "entry-title", placeholder: "Header title for this entry", "aria-label": "Header title",
+        oninput: e => { b.title = e.target.value; markDirty(); } });
+      ti.value = b.title || "";
       const ta = el("textarea", { placeholder: "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); } });
       ta.value = b.text;
-      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, "Text"), ta, tools));
+      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, "Text"), ti, ta, tools));
     } else if (b.type === "media") {
       card.append(el("div", { class: "block media" }, el("span", { class: "kind" }, "Media break · swipeable gallery"), ...renderMedia(b), tools));
     }

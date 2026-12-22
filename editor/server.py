@@ -57,11 +57,26 @@ def strip_metadata(data):
     return bytes(out + data[i:])
 
 
+FFMPEG = Path.home() / ".local/bin/ffmpeg"
+
+
 def convert_video(src_path, dst_path):
-    """Shrink to 720p H.264 MP4 with macOS's built-in avconvert.
-    avconvert's default metadata filter removes privacy-sensitive data such as location."""
-    subprocess.run(["avconvert", "--preset", "Preset1280x720", "--source", str(src_path),
-                    "--output", str(dst_path), "--replace"],
+    """Shrink to web MP4. First macOS's built-in avconvert (phone videos); if it can't read the
+    file (older camera formats like MPEG-1 .MPG or .AVI), fall back to ffmpeg. Both strip
+    location: avconvert by its default metadata filter, ffmpeg with -map_metadata -1."""
+    try:
+        subprocess.run(["avconvert", "--preset", "Preset1280x720", "--source", str(src_path),
+                        "--output", str(dst_path), "--replace"],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=900)
+        return
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        if not FFMPEG.exists():
+            raise
+    subprocess.run([str(FFMPEG), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src_path),
+                    "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
+                    "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+                    str(dst_path)],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=900)
 
 
@@ -100,8 +115,12 @@ def render_trip(trip):
     for day in sorted(trip.get("days", []), key=day_sort_key, reverse=True):
         blocks = []
         for b in day.get("blocks", []):
-            if b.get("type") == "text" and (b.get("text") or "").strip():
-                blocks.append(paragraphs(b["text"]))
+            if b.get("type") == "text" and ((b.get("text") or "").strip() or (b.get("title") or "").strip()):
+                title = (b.get("title") or "").strip()
+                if title:
+                    blocks.append(f'      <h2 class="entry-title">{esc(title)}</h2>')
+                if (b.get("text") or "").strip():
+                    blocks.append(paragraphs(b["text"]))
             elif b.get("type") == "media":
                 html_items = [media_item(it) for it in b.get("items", [])]
                 html_items = [h for h in html_items if h]
@@ -315,7 +334,10 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 convert_video(raw, out)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                return self.send_json({"error": "Couldn't convert that video. Is it a normal phone video?"}, 400)
+                keep = ROOT / ".trash" / "failed-videos"     # keep it so Claude can look at the format
+                keep.mkdir(parents=True, exist_ok=True)
+                raw.rename(keep / f"{time.strftime('%Y%m%d-%H%M%S')}-{self.headers.get('X-Filename', 'video')}")
+                return self.send_json({"error": "Couldn't convert that video. A copy was kept so Claude can look at it."}, 400)
             size = out.stat().st_size if out.exists() else 0
             if size == 0:
                 return self.send_json({"error": "The converted video came out empty. Nothing was saved."}, 400)
