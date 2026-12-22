@@ -325,16 +325,21 @@ async function loadTrips(select) {
   if (slug) { sel.value = slug; await openTrip(slug); }
   else { trip = null; render(); }
 }
+let version = null;
 async function openTrip(slug) {
-  trip = await (await fetch(`/api/trip/${slug}`)).json();
+  const r = await fetch(`/api/trip/${slug}`);
+  version = r.headers.get("X-Version");
+  trip = await r.json();
   localStorage.setItem("editor-trip", slug);
   dirty = false; status(); render();
 }
 async function save() {
   busy(true);
-  const r = await fetch(`/api/trip/${trip.slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(trip) });
+  const r = await fetch(`/api/trip/${trip.slug}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Base-Version": version || "" }, body: JSON.stringify(trip) });
   busy(false);
+  if (r.status === 409) return alert("Not saved: this trip changed since you opened it (another window, or Claude updated it).\n\nCopy any new text you want to keep, then reload this page and add it again.");
   if (!r.ok) return alert("Save failed: " + ((await r.json()).error || r.status));
+  version = r.headers.get("X-Version");
   dirty = false; status();
   const opt = $("#tripSel").selectedOptions[0]; if (opt) opt.textContent = trip.title || trip.slug;
 }

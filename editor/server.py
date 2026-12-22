@@ -60,6 +60,12 @@ def strip_metadata(data):
 FFMPEG = Path.home() / ".local/bin/ffmpeg"
 
 
+def file_version(f):
+    """Changes whenever the file is rewritten; used to catch saves from an out-of-date tab."""
+    st = f.stat()
+    return f"{st.st_mtime_ns}-{st.st_size}"
+
+
 def convert_video(src_path, dst_path):
     """Shrink to web MP4. First macOS's built-in avconvert (phone videos); if it can't read the
     file (older camera formats like MPEG-1 .MPG or .AVI), fall back to ffmpeg. Both strip
@@ -246,9 +252,11 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("editor: " + (fmt % args) + "\n")
 
-    def send_json(self, obj, status=200):
+    def send_json(self, obj, status=200, version=None):
         data = json.dumps(obj).encode()
         self.send_response(status)
+        if version:
+            self.send_header("X-Version", version)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -274,7 +282,7 @@ class Handler(SimpleHTTPRequestHandler):
             f = POSTS / f"{m.group(1)}.json"
             if not SLUG.match(m.group(1)) or not f.exists():
                 return self.send_json({"error": "not found"}, 404)
-            return self.send_json(json.loads(f.read_text()))
+            return self.send_json(json.loads(f.read_text()), version=file_version(f))
         return super().do_GET()
 
     def do_POST(self):
@@ -283,13 +291,19 @@ class Handler(SimpleHTTPRequestHandler):
             m = re.match(r"^/api/trip/([a-z0-9-]+)$", path)
             if m and SLUG.match(m.group(1)):
                 slug = m.group(1)
+                f = POSTS / f"{slug}.json"
+                base = self.headers.get("X-Base-Version")
+                if f.exists() and base != file_version(f):
+                    # The file changed since this editor tab loaded it (another tab, or Claude).
+                    # Refuse rather than silently put old content back.
+                    return self.send_json({"error": "stale"}, 409)
                 trip = json.loads(self.body())
                 validate(trip, slug)
-                (POSTS / f"{slug}.json").write_text(json.dumps(trip, indent=2, ensure_ascii=False) + "\n")
+                f.write_text(json.dumps(trip, indent=2, ensure_ascii=False) + "\n")
                 (POSTS / f"{slug}.html").write_text(render_trip(trip))
                 clean_unused_photos(trip)
                 update_index()
-                return self.send_json({"ok": True})
+                return self.send_json({"ok": True}, version=file_version(f))
             if path == "/api/new-trip":
                 req = json.loads(self.body())
                 slug, title = req.get("slug", ""), req.get("title", "")
