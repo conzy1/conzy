@@ -227,6 +227,7 @@ function renderMedia(b) {
     (() => { const c = el("input", { class: "caption", placeholder: "Caption (optional)", "aria-label": "Caption",
       oninput: e => { it.caption = e.target.value; markDirty(); } }); c.value = it.caption || ""; return c; })(),
     el("div", { class: "tools" },
+      k > 0 ? el("button", { class: "small", title: "Move to front of the gallery", onclick: () => { b.items.unshift(...b.items.splice(k, 1)); markDirty(); render(); } }, "⇤ Front") : "",
       el("button", { class: "small", title: "Move left", onclick: () => { move(b.items, k, -1); markDirty(); render(); } }, "←"),
       el("button", { class: "small danger", title: "Remove", onclick: () => { b.items.splice(k, 1); markDirty(); render(); } }, "✕"),
       el("button", { class: "small", title: "Move right", onclick: () => { move(b.items, k, 1); markDirty(); render(); } }, "→")))));
