@@ -66,13 +66,14 @@ img { max-width: 100%; height: auto; }
 
 /* Media break: a swipeable row of photos and/or videos inside a day */
 .media { margin: 1.5rem -1.25rem; }
-.media-track {
+.media-track { align-items: flex-start;
   display: flex; gap: .5rem; overflow-x: auto; padding: 0 1.25rem .5rem;
   scroll-snap-type: x mandatory; scroll-padding: 0 1.25rem;
   scrollbar-width: thin; -webkit-overflow-scrolling: touch;
 }
 .media-item { flex: 0 0 auto; scroll-snap-align: start; margin: 0; display: flex; flex-direction: column; width: min-content; }
-.media-item img, .media-item video { display: block; height: min(65vh, 460px); width: auto; max-width: 85vw; object-fit: cover; border-radius: 4px; background: #000; }
+/* Whole photo, never cropped: as big as fits within the height cap and 85% of the screen width. */
+.media-item img, .media-item video { display: block; width: auto; height: auto; max-height: min(65vh, 460px); max-width: 85vw; border-radius: 4px; background: #000; }
 .media-item figcaption { margin-top: .4rem; font-size: .95rem; line-height: 1.4; color: rgba(28, 42, 74, .75); }
 .media-track:has(> :only-child) { justify-content: center; }
 

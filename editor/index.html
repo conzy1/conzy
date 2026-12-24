@@ -76,7 +76,7 @@
   <div class="wrap" id="app"><p class="empty">Loading…</p></div>
   <div class="busy" id="busy">Working…</div>
   <input type="file" id="picker" accept="image/*" multiple hidden>
-  <input type="file" id="mpicker" accept="image/*,video/*,.jpg,.jpeg,.png,.heic,.HEIC,.mov,.MOV,.mp4,.MP4,.m4v,.mpg,.MPG,.mpeg,.avi,.AVI,.mts,.MTS,.m2ts,.3gp,.wmv,.mkv" multiple hidden>
+  <input type="file" id="mpicker" accept="image/*,video/*,.jpg,.jpeg,.png,.heic,.HEIC,.heif,.mov,.MOV,.mp4,.MP4,.m4v,.mpg,.MPG,.mpeg,.avi,.AVI,.mts,.MTS,.m2ts,.3gp,.wmv,.mkv" multiple hidden>
 
   <dialog id="newDlg">
     <form method="dialog" id="newForm">
@@ -108,7 +108,7 @@ const MAX_EDGE = 2000;
 async function toJpeg(file) {
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
-  catch { throw new Error(`Couldn't read "${file.name}". If it's an iPhone HEIC photo, open this editor in Safari, or export the photo from Photos as JPEG.`); }
+  catch { return file; }   // e.g. HEIC in Chrome: send as-is, the server converts it on this Mac
   const scale = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);

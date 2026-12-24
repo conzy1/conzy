@@ -14,6 +14,7 @@ import json
 import os
 import re
 import secrets
+import struct
 import subprocess
 import sys
 import tempfile
@@ -58,6 +59,44 @@ def strip_metadata(data):
 
 
 FFMPEG = Path.home() / ".local/bin/ffmpeg"
+
+
+def jpeg_orientation(data):
+    """EXIF orientation (1-8) from JPEG bytes, or 1 if absent."""
+    i = 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker, size = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+        if marker == 0xDA:
+            break
+        seg = data[i + 4:i + 2 + size]
+        if marker == 0xE1 and seg[:6] == b"Exif\0\0":
+            t = seg[6:]
+            end = "<" if t[:2] == b"II" else ">"
+            ifd = struct.unpack(end + "I", t[4:8])[0]
+            for k in range(struct.unpack(end + "H", t[ifd:ifd + 2])[0]):
+                e = ifd + 2 + 12 * k
+                if struct.unpack(end + "H", t[e:e + 2])[0] == 0x0112:
+                    return struct.unpack(end + "H", t[e + 8:e + 10])[0]
+        i += 2 + size
+    return 1
+
+
+def photo_to_jpeg(data):
+    """Convert a photo Chrome can't read (iPhone HEIC, etc.) with macOS's built-in sips:
+    JPEG, longest edge 2000px, rotated upright. Metadata is stripped by the caller."""
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d) / "in", Path(d) / "out.jpg"
+        src.write_bytes(data)
+        run = lambda *a: subprocess.run(["sips", *a], check=True, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, timeout=120)
+        run("-s", "format", "jpeg", "-s", "formatOptions", "85", "-Z", "2000", str(src), "--out", str(dst))
+        rot = {3: 180, 6: 90, 8: 270}.get(jpeg_orientation(dst.read_bytes()))
+        if rot:
+            run("-r", str(rot), str(dst))
+        out = dst.read_bytes()
+    if not out.startswith(b"\xff\xd8"):
+        raise OSError("not converted")
+    return out
 
 
 def file_version(f):
@@ -319,7 +358,10 @@ class Handler(SimpleHTTPRequestHandler):
             if m and SLUG.match(m.group(1)) and (POSTS / f"{m.group(1)}.json").exists():
                 data = self.body(MAX_UPLOAD)
                 if not data.startswith(b"\xff\xd8"):
-                    return self.send_json({"error": "Only JPEG is accepted."}, 400)
+                    try:
+                        data = photo_to_jpeg(data)   # HEIC etc. that the browser couldn't read
+                    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+                        return self.send_json({"error": "Couldn't read that photo."}, 400)
                 folder = POSTS / m.group(1)
                 folder.mkdir(exist_ok=True)
                 name = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.jpg"
