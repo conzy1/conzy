@@ -34,6 +34,10 @@
   .block input.entry-title:focus { border-bottom-color:var(--cobalt); }
   .block textarea { width:100%; min-height:120px; resize:vertical; border:0; background:transparent; font:1.1rem/1.6 'EB Garamond',serif; color:var(--navy); outline:none; }
   .block.media { padding-top:1.4rem; }
+  .adders { align-items:center; }
+  .paste { display:inline-block; padding:.35rem .8rem; border:1px dashed var(--line); border-radius:6px; color:#6b7280; font-size:.9rem; cursor:text; outline:none; }
+  .paste:focus { border-color:var(--cobalt); color:var(--navy); background:#f5f7ff; }
+  .paste:focus::after { content:" ← ready, press ⌘V"; }
   .strip { display:flex; gap:.5rem; overflow-x:auto; padding:.25rem 0; }
   .thumb { position:relative; flex:0 0 auto; display:flex; flex-direction:column; width:min-content; min-width:140px; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
   .thumb input.caption { width:100%; border:0; border-top:1px solid var(--line); padding:.35rem .5rem; font:.85rem 'EB Garamond',serif; color:var(--navy); outline:none; }
@@ -204,9 +208,15 @@ function render() {
 function insertBar(day, at) {
   return el("div", { class: "insert" },
     el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "text", title: "", text: "" }); markDirty(); render(); focusTitle(day, at); } }, "+ Text"),
+    el("button", { title: "More text for the section above, with no new header", onclick: () => { day.blocks.splice(at, 0, { type: "text", continued: true, text: "" }); markDirty(); render(); focusText(day, at); } }, "+ Continued text"),
     el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "media", items: [] }); markDirty(); render(); } }, "+ Media break"));
 }
 
+function focusText(day, at) {
+  const card = [...document.querySelectorAll(".card")].find(c => c.dataset.day === day.id);
+  const ta = card && card.querySelectorAll(".block")[at]?.querySelector("textarea");
+  if (ta) ta.focus();
+}
 function focusTitle(day, at) {
   const card = [...document.querySelectorAll(".card")].find(c => c.dataset.day === day.id);
   const input = card && card.querySelectorAll(".block")[at]?.querySelector("input.entry-title");
@@ -238,7 +248,16 @@ function renderMedia(b) {
       const items = await uploadMedia(files);
       if (!items.length) return;
       b.items.push(...items); markDirty(); render();
-    } }, "+ Photos & videos"));
+    } }, "+ Photos & videos"),
+    el("div", { class: "paste", tabindex: 0, title: "Click, then paste (⌘V)",
+      onpaste: async e => {
+        const files = [...(e.clipboardData?.files || [])];
+        if (!files.length) return alert("Nothing to paste. Copy a photo first (⌘C), then click here and press ⌘V.");
+        e.preventDefault();
+        const items = await uploadMedia(files);
+        if (!items.length) return;
+        b.items.push(...items); markDirty(); render();
+      } }, "or click here and paste (⌘V)"));
   return [strip, adders];
 }
 
@@ -264,12 +283,15 @@ function renderDay(day) {
         day.blocks.splice(i, 1); markDirty(); render();
       } }, "✕"));
     if (b.type === "text") {
-      const ti = el("input", { class: "entry-title", placeholder: "Header title for this entry", "aria-label": "Header title",
-        oninput: e => { b.title = e.target.value; markDirty(); } });
-      ti.value = b.title || "";
-      const ta = el("textarea", { placeholder: "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); } });
+      let ti = "";
+      if (!b.continued) {
+        ti = el("input", { class: "entry-title", placeholder: "Header title for this entry", "aria-label": "Header title",
+          oninput: e => { b.title = e.target.value; markDirty(); } });
+        ti.value = b.title || "";
+      }
+      const ta = el("textarea", { placeholder: b.continued ? "Keep writing the section above." : "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); } });
       ta.value = b.text;
-      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, "Text"), ti, ta, tools));
+      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, b.continued ? "Text · continued" : "Text"), ti, ta, tools));
     } else if (b.type === "media") {
       card.append(el("div", { class: "block media" }, el("span", { class: "kind" }, "Media break · swipeable gallery"), ...renderMedia(b), tools));
     }

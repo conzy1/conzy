@@ -164,7 +164,7 @@ def render_trip(trip):
         blocks = []
         for b in day.get("blocks", []):
             if b.get("type") == "text" and ((b.get("text") or "").strip() or (b.get("title") or "").strip()):
-                entry_title = (b.get("title") or "").strip()
+                entry_title = "" if b.get("continued") else (b.get("title") or "").strip()
                 if entry_title:
                     blocks.append(f'      <h2 class="entry-title">{esc(entry_title)}</h2>')
                 if (b.get("text") or "").strip():
