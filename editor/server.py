@@ -127,9 +127,16 @@ def convert_video(src_path, dst_path):
 
 # ---------- rendering -------------------------------------------------------------------
 
+ITALIC = re.compile(r"\*(?=\S)([^*\n]*?\S)\*")   # *words* -> italics (same line, no edge spaces)
+
+
+def inline(text):
+    return ITALIC.sub(r"<em>\1</em>", esc(text)).replace("\n", "<br>")
+
+
 def paragraphs(text):
     parts = [p.strip() for p in re.split(r"\n\s*\n", text or "") if p.strip()]
-    return "\n".join(f"      <p>{esc(p).replace(chr(10), '<br>')}</p>" for p in parts)
+    return "\n".join(f"      <p>{inline(p)}</p>" for p in parts)
 
 
 def long_date(iso):

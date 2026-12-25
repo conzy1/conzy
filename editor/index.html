@@ -34,6 +34,9 @@
   .block input.entry-title:focus { border-bottom-color:var(--cobalt); }
   .block textarea { width:100%; min-height:120px; resize:vertical; border:0; background:transparent; font:1.1rem/1.6 'EB Garamond',serif; color:var(--navy); outline:none; }
   .block.media { padding-top:1.4rem; }
+  .fmt { display:flex; align-items:center; gap:.5rem; margin:.1rem 0 .35rem; }
+  .fmt .ital { font-style:italic; font-family:'EB Garamond',serif; font-size:1rem; min-width:2rem; }
+  .fmt .hint { font-size:.8rem; color:#6b7280; }
   .adders { align-items:center; }
   .paste { display:inline-block; padding:.35rem .8rem; border:1px dashed var(--line); border-radius:6px; color:#6b7280; font-size:.9rem; cursor:text; outline:none; }
   .paste:focus { border-color:var(--cobalt); color:var(--navy); background:#f5f7ff; }
@@ -212,6 +215,22 @@ function insertBar(day, at) {
     el("button", { onclick: () => { day.blocks.splice(at, 0, { type: "media", items: [] }); markDirty(); render(); } }, "+ Media break"));
 }
 
+// Wrap the selection in *…* (or unwrap if it already is). The site renders *…* as italics.
+function italicize(ta, b) {
+  let [a, z] = [ta.selectionStart, ta.selectionEnd];
+  const v = ta.value;
+  while (a < z && /\s/.test(v[a])) a++;          // don't italicize surrounding spaces
+  while (z > a && /\s/.test(v[z - 1])) z--;
+  if (a === z) return alert("Select the words to italicize first.");
+  if (v[a - 1] === "*" && v[z] === "*") {        // already italic: remove
+    ta.value = v.slice(0, a - 1) + v.slice(a, z) + v.slice(z + 1);
+    ta.setSelectionRange(a - 1, z - 1);
+  } else {
+    ta.value = v.slice(0, a) + "*" + v.slice(a, z) + "*" + v.slice(z);
+    ta.setSelectionRange(a + 1, z + 1);
+  }
+  ta.focus(); b.text = ta.value; markDirty();
+}
 function focusText(day, at) {
   const card = [...document.querySelectorAll(".card")].find(c => c.dataset.day === day.id);
   const ta = card && card.querySelectorAll(".block")[at]?.querySelector("textarea");
@@ -289,9 +308,13 @@ function renderDay(day) {
           oninput: e => { b.title = e.target.value; markDirty(); } });
         ti.value = b.title || "";
       }
-      const ta = el("textarea", { placeholder: b.continued ? "Keep writing the section above." : "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); } });
+      const ta = el("textarea", { placeholder: b.continued ? "Keep writing the section above." : "Write here. Leave a blank line between paragraphs.", oninput: e => { b.text = e.target.value; markDirty(); },
+        onkeydown: e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i") { e.preventDefault(); italicize(ta, b); } } });
       ta.value = b.text;
-      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, b.continued ? "Text · continued" : "Text"), ti, ta, tools));
+      const fmt = el("div", { class: "fmt" },
+        el("button", { class: "small ital", title: "Italicize the selected words (⌘I)", onmousedown: e => e.preventDefault(), onclick: () => italicize(ta, b) }, "I"),
+        el("span", { class: "hint" }, "Select words, then I or ⌘I. Italics show as *like this* here."));
+      card.append(el("div", { class: "block text" }, el("span", { class: "kind" }, b.continued ? "Text · continued" : "Text"), ti, fmt, ta, tools));
     } else if (b.type === "media") {
       card.append(el("div", { class: "block media" }, el("span", { class: "kind" }, "Media break · swipeable gallery"), ...renderMedia(b), tools));
     }
