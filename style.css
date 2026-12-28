@@ -16,10 +16,10 @@ body {
 a { color: inherit; }
 header { margin-bottom: 3.5rem; }
 
-/* Tabs under the wordmark. The selected tab gets a short underline. */
-.tabs { display: flex; gap: 1.75rem; margin-top: 1.25rem; }
-.tabs a { text-decoration: none; font-size: 1.15rem; letter-spacing: .04em; padding-bottom: .2rem; border-bottom: 2px solid transparent; opacity: .6; }
-.tabs a:hover { opacity: 1; }
+/* Tabs: under the wordmark, and Blog / Gallery / FAQ on trip pages. The selected one is underlined. */
+.tabs, .trip-tabs { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin-top: 1.25rem; }
+.tabs a, .trip-tabs a { text-decoration: none; font-size: 1.75rem; font-weight: 500; line-height: 1.3; letter-spacing: .03em; padding-bottom: .2rem; border-bottom: 3px solid transparent; opacity: .6; }
+.tabs a:hover, .trip-tabs a:hover { opacity: 1; }
 .tabs a.selected { opacity: 1; border-bottom-color: var(--cranberry); }
 .wordmark {
   font-family: "Unbounded", sans-serif;
@@ -77,12 +77,25 @@ img { max-width: 100%; height: auto; }
 .media-item figcaption { margin-top: .4rem; font-size: .95rem; line-height: 1.4; color: rgba(28, 42, 74, .75); }
 .media-track:has(> :only-child) { justify-content: center; }
 
-/* Trip gallery at the bottom of a trip page */
-.gallery { padding: 2rem 0; border-top: 1px solid rgba(28, 42, 74, .15); }
-.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
-.gallery-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; transition: opacity .15s; }
-.gallery-grid a:hover img { opacity: .85; }
+/* Trip tabs: the address (#gallery, #faq) picks the panel; Blog is the default. */
+.trip-tabs { gap: .5rem 1.5rem; margin: .9rem 0 2rem; }
+.trip-tabs a { font-size: 1.2rem; font-weight: 400; padding-bottom: .1rem; border-bottom-width: 2px; }   /* a step down from "travel" */
+main:not(:has(> #gallery:target, > #faq:target)) .trip-tabs [href="#blog"],
+main:has(> #gallery:target) .trip-tabs [href="#gallery"],
+main:has(> #faq:target) .trip-tabs [href="#faq"] { opacity: 1; border-bottom-color: var(--cranberry); }
+.panel { scroll-margin-top: 100vh; }   /* switching tabs keeps the title and tabs in view */
+#gallery, #faq, main:has(> #gallery:target, > #faq:target) > #blog { display: none; }
+#gallery:target, #faq:target { display: block; }
+
+/* Gallery tab: every photo, whole, one after another */
+#gallery a { display: block; margin-bottom: 1rem; }
+#gallery img { display: block; width: auto; max-height: 85vh; margin: 0 auto; border-radius: 4px; }
 
 /* Header title above a text entry inside a day */
 .entry-title { font-size: 1.45rem; margin: 1.5rem 0 .5rem; }
 .day time + .entry-title { margin-top: .4rem; }
+
+/* FAQ: who asked, under the question */
+#faq .entry-title { margin-bottom: 0; }
+.asked-by { margin: .1rem 0 0; font-size: .95rem; letter-spacing: .04em; color: var(--cranberry); }
+#faq .entry-title + p:not(.asked-by), .asked-by + p { margin-top: .5rem; }

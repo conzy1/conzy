@@ -112,7 +112,7 @@ Personal website: a blog read by Conzy's friends and family (`project/audience`,
 
 ```
 index.html            landing page: CONZY wordmark + "Follow our travels" list
-posts/<trip>.json     a trip's content: days, text/photo blocks, gallery (source of truth)
+posts/<trip>.json     a trip's content: days, text/photo blocks, FAQ (source of truth)
 posts/<trip>.html     generated from the .json by the editor. Don't hand-edit
 posts/<trip>/         that trip's photos (resized, metadata stripped)
 editor/               Conzy's local editor: server.py (Python standard library) + index.html
@@ -128,10 +128,13 @@ Garamond (Google Fonts). Palette variables live in `style.css`. Details are in
 
 **Editing content:** Conzy uses the editor. Start it with `python3 editor/server.py` and open
 http://127.0.0.1:8123/editor/ in Chrome. It only listens on this Mac. In the editor, each day is a list of **text** and **media breaks**.
-A media break is a swipeable gallery of photos and/or short videos. There's also an optional trip gallery. You can create a new trip, and save. Saving
+A media break is a swipeable gallery of photos and/or short videos. There's also a FAQ (questions and answers) per trip. You can create a new trip, and save. Saving
 writes the `.json`, regenerates the trip `.html`, refreshes the travels list in `index.html`
 (between the `trips:start/end` markers), and deletes unused photos. If I change content
 myself, I edit the `.json` and re-render with `server.render_trip`, never the `.html`.
+
+**Trip tabs:** each trip page has Blog, Gallery and FAQ tabs, switched with CSS only (`:target`).
+Gallery is built automatically from every photo in the days. FAQ comes from `faq` in the `.json`.
 
 **Photos** are resized to 2000px and re-encoded as JPEG in the browser, and the server strips
 any leftover metadata. HEIC only works when the editor is opened in Safari. **Videos** (short

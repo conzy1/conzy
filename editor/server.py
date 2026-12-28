@@ -164,6 +164,47 @@ def day_sort_key(day):
     return (day.get("date") or "", int(day["id"].split("-")[1]))
 
 
+def jpeg_size(path):
+    """(width, height) of a JPEG, so the page can reserve space before a photo loads."""
+    data, i = path.read_bytes(), 2
+    while i + 9 <= len(data) and data[i] == 0xFF:
+        if data[i + 1] in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", data[i + 5:i + 9])
+            return w, h
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return None
+
+
+def render_gallery(trip):
+    """Every photo in the trip, in the same order as the blog."""
+    out, seen = [], set()
+    for day in sorted(trip.get("days", []), key=day_sort_key, reverse=True):
+        for b in day.get("blocks", []):
+            for it in b.get("items", []) if b.get("type") == "media" else []:
+                src = it.get("src", "")
+                if it.get("type") != "photo" or not PHOTO.match(src) or src in seen or not (POSTS / src).exists():
+                    continue
+                seen.add(src)
+                size = jpeg_size(POSTS / src)
+                dims = f' width="{size[0]}" height="{size[1]}"' if size else ""
+                out.append(f'      <a href="{esc(src)}"><img src="{esc(src)}" alt="{esc((it.get("caption") or "").strip())}"'
+                           f'{dims} loading="lazy"></a>')
+    return "\n".join(out)
+
+
+def render_faq(trip):
+    out = []
+    for f in trip.get("faq", []):
+        q, a, by = f["q"].strip(), f["a"].strip(), f.get("by", "").strip()
+        if q:
+            out.append(f'      <h2 class="entry-title">{esc(q)}</h2>')
+        if by:
+            out.append(f'      <p class="asked-by">asked by {esc(by)}</p>')
+        if a:
+            out.append(paragraphs(a))
+    return "\n".join(out) or '      <p><span class="placeholder">[PLACEHOLDER: FAQ questions and answers]</span></p>'
+
+
 def render_trip(trip):
     slug, title = trip["slug"], trip.get("title", "")
     out = []
@@ -190,19 +231,8 @@ def render_trip(trip):
             + f'      <div class="engage" data-day="{slug}/{day["id"]}"></div>\n'
             f"    </article>"
         )
-    gallery = trip.get("gallery") or {}
-    photos = [p for p in gallery.get("photos", []) if PHOTO.match(p.get("src", ""))]
-    if gallery.get("enabled") and photos:
-        heading = (gallery.get("heading") or "").strip()
-        items = "\n".join(
-            f'        <a href="{esc(p["src"])}"><img src="{esc(p["src"])}" alt="" loading="lazy"></a>' for p in photos)
-        out.append(
-            '    <section class="gallery">\n'
-            + (f"      <h2>{esc(heading)}</h2>\n" if heading else "")
-            + f'      <div class="gallery-grid">\n{items}\n      </div>\n'
-            "    </section>"
-        )
     body = "\n\n".join(out)
+    gallery, faq = render_gallery(trip), render_faq(trip)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -224,8 +254,23 @@ def render_trip(trip):
   </header>
   <main>
     <h1>{esc(title)}</h1>
+    <nav class="trip-tabs">
+      <a href="#blog">Blog</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#faq">FAQ</a>
+    </nav>
 
+    <section class="panel" id="blog">
 {body}
+    </section>
+
+    <section class="panel" id="gallery">
+{gallery}
+    </section>
+
+    <section class="panel" id="faq">
+{faq}
+    </section>
   </main>
   <script src="../assets/likes.js" defer></script>
 </body>
@@ -276,6 +321,11 @@ def validate(trip, slug):
         raise ValueError("slug mismatch")
     if not isinstance(trip.get("title"), str):
         raise ValueError("title")
+    faq = trip.get("faq", [])
+    if not isinstance(faq, list) or not all(
+            isinstance(f, dict) and isinstance(f.get("q"), str) and isinstance(f.get("a"), str)
+            and isinstance(f.get("by", ""), str) for f in faq):
+        raise ValueError("faq")
     seen = set()
     for d in trip.get("days", []):
         if not DAY_ID.match(d.get("id", "")) or d["id"] in seen:
@@ -356,7 +406,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not SLUG.match(slug) or (POSTS / f"{slug}.json").exists() or slug.startswith("_"):
                     return self.send_json({"error": "That short name is taken or invalid."}, 400)
                 trip = {"slug": slug, "title": title, "created": date.today().isoformat(),
-                        "days": [], "gallery": {"enabled": False, "heading": "", "photos": []}}
+                        "days": [], "faq": []}
                 (POSTS / f"{slug}.json").write_text(json.dumps(trip, indent=2, ensure_ascii=False) + "\n")
                 (POSTS / f"{slug}.html").write_text(render_trip(trip))
                 update_index()
